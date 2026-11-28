@@ -448,6 +448,22 @@ function renderScreens() {
       if (!savePinnedScreens()) toast("Browser storage is unavailable. Changes last for this visit.");
     };
     bar.append(pin);
+    const refresh = el("button", "refresh-screen", "↻");
+    refresh.type = "button";
+    const refreshLabel = document.documentElement.lang === "zh-Hant"
+      ? "重新載入此畫面" : "Reload this player";
+    refresh.title = refreshLabel;
+    refresh.setAttribute("aria-label", refreshLabel);
+    refresh.onclick = (event) => {
+      event.stopPropagation();
+      const previous = card.querySelector(".video-wrap");
+      const next = el("div", "video-wrap");
+      previous.replaceWith(next);
+      previous._hls?.destroy();
+      previous.replaceChildren();
+      mountPlayer(channels[screens[slot]], next, slot);
+    };
+    bar.append(refresh);
     {
       const close = el("button", "remove-screen", "×");
       close.hidden = screens.length === 1;
@@ -610,7 +626,12 @@ async function mountPlayer(c, wrap, slot, retry = false) {
   frame.allowFullscreen = true;
   frame.referrerPolicy = "strict-origin-when-cross-origin";
   if (kickUrl.hostname === "player.kick.com") {
-    let muted = false;
+    const bar = wrap.closest(".screen").querySelector(".screen-bar");
+    const previousSound = bar.querySelector(".kick-sound");
+    let muted = previousSound?.dataset.requestedMuted === "true";
+    previousSound?.remove();
+    kickUrl.searchParams.set("muted", String(muted));
+    frame.src = kickUrl.href;
     const sound = el("button", "kick-sound", "🔇");
     sound.type = "button";
     const updateSoundButton = () => {
@@ -629,8 +650,7 @@ async function mountPlayer(c, wrap, slot, retry = false) {
       frame.src = kickUrl.href;
       updateSoundButton();
     };
-    const bar = wrap.closest(".screen").querySelector(".screen-bar");
-    bar.insertBefore(sound, bar.querySelector(".remove-screen"));
+    bar.insertBefore(sound, bar.querySelector(".refresh-screen"));
   }
   wrap.append(frame);
 }
