@@ -124,7 +124,7 @@ function sourceUrl(c) {
   if (c.platform === "m3u8")
     return "https://gosh.com/" + encodeURIComponent(c.details);
   if (c.platform === "twitch") return "https://www.twitch.tv/" + c.details;
-  return fanverseWatchUrl(c.original) || fanverseWatchUrl(c.url) || c.original || c.url;
+  return c.original || c.url;
 }
 function state(wrap, title, detail, c) {
   wrap.replaceChildren();
@@ -349,7 +349,6 @@ function renderScreens() {
     const channel = channels[screens[slot]];
     if (!channel || card.dataset.playerKey !== screenPlayerKey(channel)) {
       card.querySelector(".video-wrap")?._hls?.destroy();
-      card.querySelector(".video-wrap")?._stopShare?.();
       card.remove();
     }
   });
@@ -432,9 +431,7 @@ function renderScreens() {
               ? "KICK"
               : ["play.sooplive.com", "play.sooplive.co.kr"].includes(new URL(providerPlayerUrl(c.url)).hostname)
                 ? "SOOP"
-                : fanverseWatchUrl(sourceUrl(c))
-                  ? "FANVERSE"
-                  : statusProvider(c.original || c.url)?.provider === "chzzk"
+                : statusProvider(c.original || c.url)?.provider === "chzzk"
                   ? "CHZZK"
                   : "",
       ),
@@ -461,7 +458,6 @@ function renderScreens() {
       event.stopPropagation();
       const previous = card.querySelector(".video-wrap");
       const next = el("div", "video-wrap");
-      previous._stopShare?.();
       previous.replaceWith(next);
       previous._hls?.destroy();
       previous.replaceChildren();
@@ -611,51 +607,9 @@ async function mountPlayer(c, wrap, slot, retry = false) {
       encodeURIComponent(location.hostname) +
       "&muted=false";
   const frame = el("iframe");
-  if (fanverseWatchUrl(sourceUrl(c))) {
-    const chinese = document.documentElement.lang === "zh-Hant";
-    state(wrap, "Fanverse", chinese ? "請在 Fanverse 網站觀看直播。" : "Watch this stream on Fanverse.", c);
-    wrap.dataset.fanverseEvent = new URL(sourceUrl(c)).pathname.match(/^\/live\/([a-f0-9]{32})\/?$/i)?.[1] || "";
-    if (navigator.mediaDevices?.getDisplayMedia) {
-      const share = el("button", "", chinese ? "在此顯示 Fanverse 分頁" : "Show Fanverse tab here");
-      wrap.querySelector(".player-state").append(share);
-      share.onclick = async () => {
-        share.disabled = true;
-        let stream;
-        try {
-          stream = await navigator.mediaDevices.getDisplayMedia({
-            video: {displaySurface: "browser"}, audio: true, selfBrowserSurface: "exclude",
-          });
-          const track = stream.getVideoTracks()[0];
-          if (!wrap.isConnected || track?.getSettings().displaySurface !== "browser") {
-            stream.getTracks().forEach(item => item.stop());
-            if (wrap.isConnected) toast(chinese ? "請選擇瀏覽器分頁。" : "Choose a browser tab.");
-            return;
-          }
-          const video = el("video");
-          video.controls = true;
-          video.playsInline = true;
-          video.srcObject = stream;
-          const stop = () => {
-            stream.getTracks().forEach(item => item.stop());
-            video.srcObject = null;
-            wrap._stopShare = null;
-          };
-          wrap._stopShare = stop;
-          track.onended = () => {
-            stop();
-            if (wrap.isConnected) mountPlayer(c, wrap, slot);
-          };
-          wrap.replaceChildren(video);
-          video.play().catch(() => {});
-        } catch (error) {
-          stream?.getTracks().forEach(item => item.stop());
-          if (error.name !== "NotAllowedError") toast(chinese ? "無法分享分頁。" : "Unable to share the tab.");
-        } finally {
-          share.disabled = false;
-        }
-      };
-    }
-    return;
+  if (["fanversecast.com", "www.fanversecast.com"].includes(new URL(url).hostname)) {
+    wrap.classList.add("fanverse-player-crop");
+    frame.scrolling = "no";
   }
   frame.title = c.displayname + " live player";
   frame.src = url;
