@@ -124,7 +124,7 @@ function sourceUrl(c) {
   if (c.platform === "m3u8")
     return "https://gosh.com/" + encodeURIComponent(c.details);
   if (c.platform === "twitch") return "https://www.twitch.tv/" + c.details;
-  return c.original || c.url;
+  return fanverseWatchUrl(c.original) || fanverseWatchUrl(c.url) || c.original || c.url;
 }
 function state(wrap, title, detail, c) {
   wrap.replaceChildren();
@@ -431,7 +431,9 @@ function renderScreens() {
               ? "KICK"
               : ["play.sooplive.com", "play.sooplive.co.kr"].includes(new URL(providerPlayerUrl(c.url)).hostname)
                 ? "SOOP"
-                : statusProvider(c.original || c.url)?.provider === "chzzk"
+                : fanverseWatchUrl(sourceUrl(c))
+                  ? "FANVERSE"
+                  : statusProvider(c.original || c.url)?.provider === "chzzk"
                   ? "CHZZK"
                   : "",
       ),
@@ -607,9 +609,10 @@ async function mountPlayer(c, wrap, slot, retry = false) {
       encodeURIComponent(location.hostname) +
       "&muted=false";
   const frame = el("iframe");
-  if (["fanversecast.com", "www.fanversecast.com"].includes(new URL(url).hostname)) {
-    wrap.classList.add("fanverse-player-crop");
-    frame.scrolling = "no";
+  if (fanverseWatchUrl(sourceUrl(c))) {
+    const chinese = document.documentElement.lang === "zh-Hant";
+    state(wrap, "Fanverse", chinese ? "請在 Fanverse 網站觀看直播。" : "Watch this stream on Fanverse.", c);
+    return;
   }
   frame.title = c.displayname + " live player";
   frame.src = url;

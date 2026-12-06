@@ -1,3 +1,13 @@
+function fanverseWatchUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (['fanversecast.com', 'www.fanversecast.com'].includes(url.hostname))
+      return 'https://fanverse.space/live/5bd7427f6ba0f417da287aa065ff6a2b';
+    if (url.hostname === 'fanverse.space') return url.href;
+  } catch {}
+  return null;
+}
 function statusProvider(value) {
   try {
     const url = new URL(value);

@@ -126,6 +126,8 @@ test('SOOP retry removes the failed iframe before mounting its replacement', asy
     screens: [0],
     el: (tag) => ({ tag }),
     providerPlayerUrl: (url) => url,
+    fanverseWatchUrl: () => null,
+    sourceUrl: (channel) => channel.url,
     statusProvider: () => ({ provider: 'soop', id: 'sample' }),
   });
   vm.runInContext(
