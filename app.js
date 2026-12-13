@@ -883,6 +883,7 @@ $("#channel-form").onsubmit = async (e) => {
   screens[selected] = channels.length - 1;
   renderTabs();
   renderScreens();
+  void checkAvailability(false);
   $("#channel-dialog").close();
   e.target.reset();
   toast("Channel added to your browser.");
