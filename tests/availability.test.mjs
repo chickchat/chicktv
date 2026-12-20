@@ -139,10 +139,54 @@ test('SOOP retry removes the failed iframe before mounting its replacement', asy
   assert.equal(wrap.children[0].src, channel.url);
 });
 
-test('offline confirmation drops only that channel from the waiting popup queue', () => {
-  const onlineAlertQueue = [{key:'a'}, {key:'b'}, {key:'a'}];
-  const context = vm.createContext({onlineAlertQueue});
-  vm.runInContext(features.slice(features.indexOf('function discardQueuedOnlineAlerts'), features.indexOf('function showOnlineAlert')), context);
-  context.discardQueuedOnlineAlerts('a');
-  assert.deepEqual(onlineAlertQueue, [{key:'b'}]);
+test('undismissed alerts survive offline, backgrounding and reload, newest first', () => {
+  const storage = new Map(), receipts = [];
+  const document = {hidden:false, body:{append(){}}};
+  const dialog = {
+    dataset:{},
+    append(title, message, button) { Object.assign(this, {title, message, button}); },
+    querySelector(selector) { return selector === 'h2' ? this.title : this.message; },
+    addEventListener(name, fn) { this[name] = fn; },
+    showModal() { assert.ok(!this.open); this.open = true; },
+    close() { this.open = false; },
+  };
+  function load() {
+    dialog.open = false;
+    const context = vm.createContext({
+      document, el:tag => tag === 'dialog' ? dialog : {setAttribute(){}},
+      sessionStorage:{getItem:k=>storage.get(k), setItem:(k,v)=>storage.set(k,v)},
+      window:{postMessage:m=>receipts.push(m.id)}, location:{origin:'test'},
+      channelKey:c=>c.key, liveStates:new Map(), notifiedOnline:new Set(),
+      subscriptions:new Set(['A','B']), desktopAlerts:new Set(), alertText:c=>c.key,
+      saveNotifiedOnline(){},
+    });
+    vm.runInContext(features.slice(features.indexOf('const onlineAlertStack'), features.indexOf('function notificationMonitorChannel')) +
+      features.slice(features.indexOf('function restoreOnlineAlerts'), features.indexOf('function saveNotifiedOnline')) +
+      features.slice(features.indexOf('function recordAvailability('), features.indexOf('const liveStates =')), context);
+    context.displayNextOnlineAlert();
+    return context;
+  }
+  const page = load();
+  page.recordAvailability({key:'A'}, true);
+  page.recordAvailability({key:'B'}, true);
+  page.recordAvailability({key:'B'}, false);
+  assert.equal(dialog.message.textContent, 'B');
+  document.hidden = true;
+  page.showOnlineAlert('C','c');
+  page.showOnlineAlert('D','d');
+  document.hidden = false;
+  page.displayNextOnlineAlert();
+  assert.equal(dialog.message.textContent, 'D');
+  assert.match(dialog.title.textContent, /\(4\)/);
+  load();
+  assert.deepEqual(receipts, []);
+  for (const expected of ['D','C','B','A']) {
+    assert.ok(dialog.open);
+    assert.equal(dialog.message.textContent, expected);
+    dialog.button.onclick();
+  }
+  assert.deepEqual(receipts, ['d','c']);
+  assert.equal(dialog.open, false);
+  load();
+  assert.equal(dialog.open, false);
 });

@@ -416,6 +416,13 @@ aside #auth-note {
 .online-alert-window h2 {
   font-size: 18px;
 }
+.online-alert-window[data-depth="2"] {
+  box-shadow: 0 10px 0 -5px #263225, 0 10px 0 -4px #4d6042;
+}
+.online-alert-window[data-depth="3"] {
+  box-shadow: 0 10px 0 -5px #263225, 0 10px 0 -4px #4d6042,
+              0 20px 0 -10px #1e271f, 0 20px 0 -9px #4d6042;
+}
 .channel.channel-online {
   background: #bce895;
   color: #18320e;

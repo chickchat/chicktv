@@ -24,7 +24,7 @@ function updateDesktopAlertNote() {
 updateDesktopAlertNote();
 
 const notifiedOnline = new Set(saved("chick-alerted-online", []));
-const onlineAlertQueue = [];
+const onlineAlertStack = restoreOnlineAlerts();
 let onlineAlertWindow;
 const notificationMonitorPageSource = "chicktv-notification-page";
 const notificationMonitorExtensionSource = "chicktv-notification-extension";
@@ -66,7 +66,8 @@ function requestPendingOnlinePopups() {
   if (!extensionStatusChecksAvailable || document.hidden) return;
   window.postMessage({source: notificationMonitorPageSource, type: "take-popups"}, location.origin);
 }
-const receivedOnlinePopupIds = new Set();
+const receivedOnlinePopupIds = new Set(onlineAlertStack.map(item => item.id).filter(Boolean));
+displayNextOnlineAlert();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   displayNextOnlineAlert();
@@ -89,7 +90,7 @@ window.addEventListener("message", (event) => {
       if (!subscriptions.has(popup?.key) || typeof popup.message !== "string") continue;
       if (popup.id && receivedOnlinePopupIds.has(popup.id)) continue;
       if (popup.id) receivedOnlinePopupIds.add(popup.id);
-      showOnlineAlert(popup.message, popup.id, popup.key);
+      showOnlineAlert(popup.message, popup.id);
     }
     return;
   }
@@ -101,7 +102,6 @@ window.addEventListener("message", (event) => {
     monitored.add(state.key);
     if (state.status === "live" || state.status === "offline")
       liveStates.set(state.key, state.status === "live");
-    if (state.status === "offline") discardQueuedOnlineAlerts(state.key);
     if (state.alerted) notifiedOnline.add(state.key);
     else notifiedOnline.delete(state.key);
   }
@@ -116,36 +116,52 @@ window.addEventListener("message", (event) => {
     renderTabs();
   }
 });
-function discardQueuedOnlineAlerts(key) {
-  for (let i = onlineAlertQueue.length - 1; i >= 0; i--) {
-    if (onlineAlertQueue[i].key === key) onlineAlertQueue.splice(i, 1);
-  }
+function restoreOnlineAlerts() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("chick-online-popups"));
+    if (Array.isArray(saved)) return saved.filter(item => typeof item?.text === "string");
+  } catch {}
+  return [];
 }
-function showOnlineAlert(text, id, key) {
-  onlineAlertQueue.push({text, id, key});
-  if (!onlineAlertWindow) {
-    onlineAlertWindow = el("dialog", "online-alert-window");
-    const title = el("h2", "", "頻道上線通知");
-    const content = el("p", "online-alert-message");
-    const close = el("button", "primary", "知道了");
-    close.type = "button";
-    close.onclick = () => onlineAlertWindow.close();
-    onlineAlertWindow.append(title, content, close);
-    document.body.append(onlineAlertWindow);
-    onlineAlertWindow.addEventListener("close", () => displayNextOnlineAlert());
-  }
+function saveOnlineAlerts() {
+  try {
+    sessionStorage.setItem("chick-online-popups", JSON.stringify(onlineAlertStack));
+  } catch {}
+}
+function showOnlineAlert(text, id) {
+  onlineAlertStack.push({text, id});
+  saveOnlineAlerts();
   displayNextOnlineAlert();
 }
-function displayNextOnlineAlert() {
-  if (document.hidden || !onlineAlertWindow || onlineAlertWindow.open || !onlineAlertQueue.length)
-    return;
-  const {text, id} = onlineAlertQueue[0];
-  onlineAlertWindow.querySelector(".online-alert-message").textContent = text;
-  onlineAlertWindow.showModal();
-  onlineAlertQueue.shift();
+function dismissOnlineAlert() {
+  const {id} = onlineAlertStack.pop();
+  saveOnlineAlerts();
   if (id) window.postMessage({
     source: notificationMonitorPageSource, type: "popup-shown", id,
   }, location.origin);
+  if (onlineAlertStack.length) displayNextOnlineAlert();
+  else onlineAlertWindow.close();
+}
+function displayNextOnlineAlert() {
+  if (document.hidden || !onlineAlertStack.length) return;
+  if (!onlineAlertWindow) {
+    onlineAlertWindow = el("dialog", "online-alert-window");
+    const title = el("h2", "");
+    const content = el("p", "online-alert-message");
+    content.setAttribute("aria-live", "polite");
+    const close = el("button", "primary", "知道了");
+    close.type = "button";
+    close.onclick = dismissOnlineAlert;
+    onlineAlertWindow.addEventListener("cancel", event => event.preventDefault());
+    onlineAlertWindow.append(title, content, close);
+    document.body.append(onlineAlertWindow);
+  }
+  const count = onlineAlertStack.length;
+  onlineAlertWindow.dataset.depth = String(Math.min(count, 3));
+  onlineAlertWindow.querySelector("h2").textContent =
+    count > 1 ? `頻道上線通知 (${count})` : "頻道上線通知";
+  onlineAlertWindow.querySelector(".online-alert-message").textContent = onlineAlertStack.at(-1).text;
+  if (!onlineAlertWindow.open) onlineAlertWindow.showModal();
 }
 function saveNotifiedOnline() {
   try {
@@ -225,13 +241,12 @@ function recordAvailability(channel, live, initial) {
   let notifyThroughExtension = false;
   liveStates.set(key, live);
   if (!live) {
-    discardQueuedOnlineAlerts(key);
     notifiedOnline.delete(key);
     saveNotifiedOnline();
   } else if (subscriptions.has(key) && !notifiedOnline.has(key)) {
     notifiedOnline.add(key);
     saveNotifiedOnline();
-    showOnlineAlert(alertText(channel), undefined, key);
+    showOnlineAlert(alertText(channel));
     notifyThroughExtension = desktopAlerts.has(key);
   }
   if (typeof publishNotificationObservation === "function")
