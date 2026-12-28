@@ -263,7 +263,7 @@ aside #auth-note {
 #chat-identity {
   display: grid;
   place-items: center;
-  width: 36px;
+  width: 30px;
   height: 42px;
   padding: 0;
   background: transparent;

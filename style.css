@@ -492,6 +492,10 @@ input:focus {
   background: #303c31;
   border: 0;
 }
+#message:focus {
+  outline: none;
+  background: #374638;
+}
 #login {
   width: 100%;
   background: transparent;
