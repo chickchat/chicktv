@@ -99,6 +99,7 @@ async function acceptTwitchToken(accessToken, client, restoring = false) {
     forgetTwitchSession();
     token = null;
     twitchUser = null;
+    updateComposerBadge('');
     $('#auth-note').textContent = 'Reading as a guest';
     $('#login').textContent = 'Connect to Twitch ↗';
     $('#login').onclick = login;

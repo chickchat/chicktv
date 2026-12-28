@@ -260,6 +260,21 @@ aside #auth-note {
 .chat-badges:empty {
   display: none;
 }
+#chat-identity {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 42px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--green);
+}
+#chat-identity:hover { background: #303c31; }
+#chat-identity .chat-badges { margin: 0; }
+#chat-identity .chat-badge { width: 26px; height: 26px; }
+#chat-identity .chat-badge ~ .chat-badge,
+#chat-identity .chat-badges:not(:empty) + svg { display: none; }
 .chat-badge {
   width: 1.15em;
   height: 1.15em;

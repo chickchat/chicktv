@@ -118,7 +118,13 @@
         <div class="composer">
           <div id="auth-note" hidden>Reading as a guest</div>
           <form id="send-form" autocomplete="off">
-            <button id="chat-identity" type="button" aria-haspopup="dialog">Badges</button>
+            <button id="chat-identity" type="button" aria-haspopup="dialog" aria-label="Chat identity">
+              <span class="chat-badges" aria-hidden="true"></span>
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                <circle cx="12" cy="9" r="6"/>
+                <path d="m8 14-2 7 6-3 6 3-2-7"/>
+              </svg>
+            </button>
             <textarea rows="1"
               id="message"
               autocomplete="off"

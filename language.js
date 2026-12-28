@@ -82,7 +82,6 @@
     'Live Twitch messages appear here.': 'Twitch 即時訊息會顯示在這裡。',
     'Say hello and watch together.': '打個招呼，一起看直播。',
     'Join the conversation…': '加入聊天…',
-    'Badges': '徽章',
     'Chat identity': '聊天身分',
     'In Twitch chat, click the badge beside the message box to choose your badges.': '切換到 Twitch 聊天室後，點選輸入框旁的徽章即可選擇要顯示的徽章。',
     'Switch to Twitch chat': '切換到 Twitch 聊天室',
@@ -129,6 +128,11 @@
   function apply() {
     observer.disconnect();
     document.documentElement.lang = language;
+    const identity = document.querySelector('#chat-identity');
+    if (identity) {
+      identity.title = language === 'en' ? 'Chat identity' : '聊天身分';
+      identity.setAttribute('aria-label', identity.title);
+    }
     const brand = document.querySelector('.brand b');
     if (brand) {
       const prefix = language === 'en' ? 'chick' : '雞友';

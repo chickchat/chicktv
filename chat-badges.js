@@ -79,9 +79,16 @@ async function loadChatBadges() {
     document.querySelectorAll('.chat-badges').forEach(fillBadgeStrip);
   } catch {}
 }
+function updateComposerBadge(value) {
+  const strip = document.querySelector('#chat-identity .chat-badges');
+  if (!strip) return;
+  strip.dataset.badges = value;
+  fillBadgeStrip(strip);
+}
 function updateOwnBadges(value) {
   if (!twitchUser || typeof value !== 'string') return;
   twitchUser.badges = value;
+  updateComposerBadge(value);
   document.querySelectorAll('.bubble').forEach((b) => {
     if (b.dataset.login?.toLowerCase() === twitchUser.login.toLowerCase()) {
       const strip = b.querySelector('.chat-badges');
