@@ -578,6 +578,9 @@ async function refreshCommunity() {
           channels.findIndex((c) => channelKey(c) === key),
         ),
       );
+      // Shared channels may be absent from the bundled startup list.
+      if (missingPinKeys.size && channels.some(c => missingPinKeys.has(screenChannelKey(c))))
+        restorePinnedScreens();
       renderTabs();
       renderScreens();
       syncNotificationMonitor();

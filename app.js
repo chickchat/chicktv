@@ -113,6 +113,7 @@ function renderTabs() {
       userChoseChannel = true;
       screens[selected] = i;
       screenPinnedKeys[selected] = screenPinned[selected] ? screenChannelKey(channels[i]) : null;
+      if (screenPinned[selected]) persistPinChange();
       renderScreens();
       renderTabs();
     };
@@ -308,7 +309,12 @@ function renderPinnedReplacements() {
   });
   row.hidden = !row.children.length;
 }
+const missingPinKeys = new Set();
+function persistPinChange() {
+  if (!savePinnedScreens()) toast("Browser storage is unavailable. Changes last for this visit.");
+}
 function savePinnedScreens() {
+  missingPinKeys.clear();
   const pinned = screens.flatMap((index, slot) =>
     screenPinned[slot] && channels[index]
       ? [{ key: screenPinnedKeys[slot] || screenChannelKey(channels[index]), includeOffline: !!screenIncludeOffline[slot] }]
@@ -323,10 +329,12 @@ function savePinnedScreens() {
 }
 function restorePinnedScreens() {
   const savedScreens = saved("chick-pinned-screens", []);
+  missingPinKeys.clear();
   if (!Array.isArray(savedScreens)) return;
   const restored = savedScreens.slice(0, 4).flatMap((entry) => {
     if (!entry || typeof entry.key !== "string") return [];
     const index = channels.findIndex((channel) => screenChannelKey(channel) === entry.key);
+    if (index < 0) missingPinKeys.add(entry.key);
     return index < 0 ? [] : [{ index, includeOffline: entry.includeOffline === true }];
   });
   if (!restored.length) return;
@@ -395,6 +403,7 @@ function renderScreens() {
       selected = slot;
       screens[slot] = Number(channelSelect.value);
       screenPinnedKeys[slot] = screenPinned[slot] ? screenChannelKey(channels[screens[slot]]) : null;
+      if (screenPinned[slot]) persistPinChange();
       renderScreens();
       renderTabs();
     };
@@ -470,10 +479,12 @@ function renderScreens() {
       close.title = "Remove screen";
       close.onclick = (e) => {
         e.stopPropagation();
+        const wasPinned = screenPinned[slot];
         screens.splice(slot, 1);
         screenPinned.splice(slot, 1);
         screenPinnedKeys.splice(slot, 1);
         screenIncludeOffline.splice(slot, 1);
+        if (wasPinned) persistPinChange();
         selected = Math.min(selected, screens.length - 1);
         renderScreens();
         renderTabs();
@@ -488,7 +499,6 @@ function renderScreens() {
     grid.insertBefore(card, following || null);
     mountPlayer(c, wrap, slot);
   });
-  if (!savePinnedScreens()) toast("Browser storage is unavailable. Changes last for this visit.");
   renderPinnedReplacements();
   $("#screen-count").textContent =
     screens.length + " screen" + (screens.length > 1 ? "s" : "");
@@ -881,6 +891,10 @@ $("#channel-form").onsubmit = async (e) => {
   channels.push(c);
   persist();
   screens[selected] = channels.length - 1;
+  if (screenPinned[selected]) {
+    screenPinnedKeys[selected] = screenChannelKey(c);
+    persistPinChange();
+  }
   renderTabs();
   renderScreens();
   void checkAvailability(false);
@@ -1076,6 +1090,7 @@ function connect() {
   };
 }
 $("#send-form").onsubmit = sendChat;
+$("#message").onkeydown = handleChatKey;
 const redirect = new URL("./", location.href).href;
 $("#login").onclick = login;
 async function start() {

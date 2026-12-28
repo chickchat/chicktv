@@ -462,6 +462,7 @@ aside {
 }
 #send-form {
   display: flex;
+  align-items: flex-end;
   gap: 8px;
 }
 input {
@@ -477,6 +478,16 @@ input:focus {
   border-color: var(--green);
 }
 #message {
+  font: inherit;
+  field-sizing: content;
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 8em;
+  resize: none;
+  padding: 10px;
+  color: white;
+  border-radius: 7px;
   font-size: 12px;
   background: #303c31;
   border: 0;

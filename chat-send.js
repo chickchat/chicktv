@@ -128,6 +128,11 @@ function singleReplyQuote(reply) {
   }
   return quote;
 }
+function handleChatKey(event) {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (!event.repeat) event.currentTarget.form.requestSubmit();
+}
 function sendChat(event) {
   event.preventDefault();
   if (!twitchUser || !token) {

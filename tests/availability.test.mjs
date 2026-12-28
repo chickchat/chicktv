@@ -4,6 +4,25 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const features=fs.readFileSync(new URL('../features.js',import.meta.url),'utf8');
 const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+test('a pin missing at startup returns when shared channels arrive in a different order', async () => {
+  const pins = ['a','b','c','d'].map(key=>({key,includeOffline:key==='d'}));
+  const channels = pins.map(({key})=>({key}));
+  const ctx = vm.createContext({
+    saved:()=>pins, channels:channels.slice(0,3), channelKey:c=>c.key, screenChannelKey:c=>c.key,
+    screens:[0], communityEnabled:true, communityEndpoint:()=>'', AbortSignal,
+    fetch:async()=>({ok:true,json:async()=>({shared:[...channels].reverse()})}),
+    renderScreens(){}, renderTabs(){}, syncNotificationMonitor(){},
+  });
+  vm.runInContext(app.slice(app.indexOf('const missingPinKeys'),app.indexOf('function updateScreenPin')) +
+    features.slice(features.indexOf('let communityRefreshBusy'),features.indexOf('async function initFeatures')),ctx);
+  ctx.restorePinnedScreens();
+  assert.equal(ctx.screens.length,3);
+  await ctx.refreshCommunity();
+  assert.deepEqual([...ctx.screens],[3,2,1,0]);
+  assert.deepEqual([...ctx.screenPinnedKeys],['a','b','c','d']);
+  assert.equal(ctx.screenIncludeOffline[3],true);
+  assert.equal(ctx.screenPinned[3],true);
+});
 const fallbackCode=app.slice(app.indexOf('const playbackCooldowns'),app.indexOf('function renderPinnedReplacements('));
 test('saved online alerts survive refresh; only an offline observation re-arms them',()=>{
   let alerts=0;

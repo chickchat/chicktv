@@ -118,19 +118,26 @@
         <div class="composer">
           <div id="auth-note" hidden>Reading as a guest</div>
           <form id="send-form" autocomplete="off">
-            <input
+            <button id="chat-identity" type="button" aria-haspopup="dialog">Badges</button>
+            <textarea rows="1"
               id="message"
               autocomplete="off"
               placeholder="Join the conversation…"
               maxlength="500"
               aria-label="Chat message"
-            /><button class="primary" aria-label="Send message">➤</button>
+            ></textarea><button class="primary" aria-label="Send message">➤</button>
           </form>
           <button id="login">Connect to Twitch ↗</button>
         </div>
         <div id="native-chat" hidden></div>
       </aside>
     </main>
+    <dialog id="identity-dialog">
+      <div class="modal-top"><h2>Chat identity</h2><button type="button" id="identity-close" aria-label="Close">×</button></div>
+      <p id="identity-preview"></p>
+      <p>In Twitch chat, click the badge beside the message box to choose your badges.</p>
+      <button type="button" class="primary" id="identity-twitch">Switch to Twitch chat</button>
+    </dialog>
     <dialog id="channel-dialog">
       <form id="channel-form">
         <div class="modal-top">

@@ -6,6 +6,21 @@
   const panel = toggle?.closest('aside');
   if (!toggle || !nativePanel || !messages || !panel) return;
   let nativeFrame;
+  const identity = document.querySelector('#identity-dialog');
+  if (identity) {
+    document.querySelector('#chat-identity').onclick = () => {
+      const preview = document.querySelector('#identity-preview');
+      preview.hidden = !twitchUser;
+      preview.replaceChildren();
+      if (twitchUser) preview.append(badgeStrip(twitchUser.badges), twitchUser.display_name || twitchUser.login);
+      identity.showModal();
+    };
+    document.querySelector('#identity-close').onclick = () => identity.close();
+    document.querySelector('#identity-twitch').onclick = () => {
+      identity.close();
+      if (toggle.getAttribute('aria-checked') !== 'true') toggle.click();
+    };
+  }
   toggle.onclick = () => {
     const useTwitch = toggle.getAttribute('aria-checked') !== 'true';
     if (useTwitch && !nativeFrame) {

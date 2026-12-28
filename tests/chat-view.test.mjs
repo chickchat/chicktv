@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const viewCode = fs.readFileSync(new URL('../chat-view.js', import.meta.url), 'utf8');
+test('Shift+Enter and IME confirmation leave editing to the browser, Enter submits once', () => {
+  const code = fs.readFileSync(new URL('../chat-send.js', import.meta.url), 'utf8');
+  const handle = vm.runInNewContext(code.slice(code.indexOf('function handleChatKey'),code.indexOf('function sendChat'))+'handleChatKey');
+  let submitted=0, prevented=0;
+  const enter = {key:'Enter',preventDefault(){ prevented++; },
+    currentTarget:{form:{requestSubmit(){ submitted++; }}}};
+  for (const extra of [{shiftKey:true},{isComposing:true},{keyCode:229}])
+    handle({...enter,...extra});
+  assert.equal(prevented,0);
+  assert.equal(submitted,0);
+  handle(enter);
+  handle({...enter,repeat:true});
+  assert.equal(submitted,1);
+});
 const historyCode = fs.readFileSync(new URL('../chat-history.js', import.meta.url), 'utf8');
 function fixture(hostname = 'chickchat.github.io') {
   const classes = new Set(), attributes = new Map([['aria-checked', 'false']]), storage = new Map();
