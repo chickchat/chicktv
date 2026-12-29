@@ -261,6 +261,9 @@ aside #auth-note {
   display: none;
 }
 #chat-identity {
+  position: absolute;
+  left: 4px;
+  top: 0;
   display: grid;
   place-items: center;
   width: 30px;
@@ -270,9 +273,9 @@ aside #auth-note {
   border: none;
   color: var(--green);
 }
-#chat-identity:hover { background: #303c31; }
+#chat-identity:hover { background: #ffffff12; }
 #chat-identity .chat-badges { margin: 0; }
-#chat-identity .chat-badge { width: 26px; height: 26px; }
+#chat-identity .chat-badge { width: 22px; height: 22px; }
 #chat-identity .chat-badge ~ .chat-badge,
 #chat-identity .chat-badges:not(:empty) + svg { display: none; }
 .chat-badge {
