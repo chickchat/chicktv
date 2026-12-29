@@ -493,6 +493,10 @@ input:focus {
   background: #303c31;
   border: 0;
 }
+#message::placeholder {
+  color: #b5b5b7;
+  opacity: 1;
+}
 #message:focus {
   outline: none;
   background: #374638;

@@ -81,7 +81,7 @@
     'Welcome to the coop': '歡迎來到小雞聊天室',
     'Live Twitch messages appear here.': 'Twitch 即時訊息會顯示在這裡。',
     'Say hello and watch together.': '打個招呼，一起看直播。',
-    'Join the conversation…': '加入聊天…',
+    'Send a message': '傳送訊息',
     'Chat identity': '聊天身分',
     'In Twitch chat, click the badge beside the message box to choose your badges.': '切換到 Twitch 聊天室後，點選輸入框旁的徽章即可選擇要顯示的徽章。',
     'Switch to Twitch chat': '切換到 Twitch 聊天室',
