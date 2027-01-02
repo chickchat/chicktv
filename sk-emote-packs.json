@@ -19,6 +19,24 @@
     "count": 57
   },
   {
+    "id": "hkg1",
+    "label": "高登 1",
+    "image": "https://live.sk-knower.com/icon/HKG/Angel.gif",
+    "count": 61
+  },
+  {
+    "id": "lomoreList",
+    "label": "腦魔",
+    "image": "https://live.sk-knower.com/icon/Lomore/angel.gif",
+    "count": 53
+  },
+  {
+    "id": "helloweenlomore",
+    "label": "helloweenlomore",
+    "image": "https://live.sk-knower.com/icon/Lomore/bye2g.gif",
+    "count": 26
+  },
+  {
     "id": "Set1List",
     "label": "經典 1",
     "image": "https://live.sk-knower.com/icon/img/snapass.png",
@@ -65,24 +83,6 @@
     "label": "高登 2",
     "image": "https://live.sk-knower.com/icon/HKG2/Small.gif",
     "count": 63
-  },
-  {
-    "id": "hkg1",
-    "label": "高登 1",
-    "image": "https://live.sk-knower.com/icon/HKG/Angel.gif",
-    "count": 61
-  },
-  {
-    "id": "lomoreList",
-    "label": "腦魔",
-    "image": "https://live.sk-knower.com/icon/Lomore/angel.gif",
-    "count": 53
-  },
-  {
-    "id": "helloweenlomore",
-    "label": "helloweenlomore",
-    "image": "https://live.sk-knower.com/icon/Lomore/bye2g.gif",
-    "count": 26
   },
   {
     "id": "hiddenlist",
