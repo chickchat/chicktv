@@ -26,12 +26,63 @@ function filteredEmotes(mode, pack, query = '') {
       x.code.toLowerCase().includes(query.trim().toLowerCase())
   );
 }
+const twitchCollection = new Map();
+const favouritePack = ':favourites';
+const favouriteStorage = 'chick-emote-favourites';
+let quickBar, quickToggle, draggedFavourite;
+const selectedPacks = {sk:'channel', twitch:'all'};
+function readFavourites() {
+  try {
+    const list = JSON.parse(localStorage.getItem(favouriteStorage));
+    if (Array.isArray(list)) return [...new Set(list.filter(key => typeof key === 'string'))];
+  } catch {}
+  return [];
+}
+let favourites = readFavourites();
+const favouriteKey = item => item.provider + ':' + item.code;
+const pickerLabel = (en, zh) => document.documentElement.lang === 'en' ? en : zh;
+function favouriteItems(query = '') {
+  const search = query.trim().toLowerCase();
+  return favourites.flatMap(key => {
+    const catalogue = key.startsWith('twitch:') ? twitchCollection : chatEmotes;
+    const item = catalogue.get(key.slice(key.indexOf(':') + 1));
+    return item && favouriteKey(item) === key && item.code.toLowerCase().includes(search) ? [item] : [];
+  });
+}
+function saveFavourites(next) {
+  try { localStorage.setItem(favouriteStorage, JSON.stringify(next)); }
+  catch {
+    toast(pickerLabel('Could not save favourites.', '無法儲存最愛。'));
+    return false;
+  }
+  favourites = next;
+  drawQuickBar();
+  return true;
+}
+function moveFavourite(key, target) {
+  const from = favourites.indexOf(key), to = favourites.indexOf(target);
+  if (from < 0 || to < 0 || from === to) return;
+  const next = [...favourites];
+  next.splice(from, 1);
+  next.splice(to, 0, key);
+  if (saveFavourites(next)) drawEmotes();
+}
+function drawQuickBar() {
+  if (!quickBar) return;
+  quickBar.replaceChildren();
+  const enabled = quickToggle.getAttribute('aria-pressed') === 'true';
+  quickBar.hidden = !enabled || !emotePanel.hidden;
+  if (enabled) {
+    for (const item of favouriteItems().slice(0, 7)) quickBar.append(emoteButton(item));
+    if (!quickBar.childElementCount) quickBar.hidden = true;
+  }
+}
 function drawEmoteTabs() {
   if (!emoteTabs) return;
   emoteTabs.replaceChildren();
-  emoteTabs.hidden = emoteMode !== 'sk';
-  if (emoteMode !== 'sk') return;
-  for (const pack of [{ id: 'all', label: '全部' }, ...emotePacks]) {
+  drawQuickBar();
+  const packs = emoteMode === 'sk' ? emotePacks : [];
+  for (const pack of [{id:favouritePack, label:'★ Favourites'}, { id: 'all', label: 'All' }, ...packs]) {
     const button = el('button', 'emote-pack' + (pack.id === emotePack ? ' active' : ''));
     button.type = 'button';
     button.setAttribute('aria-pressed', String(pack.id === emotePack));
@@ -46,7 +97,7 @@ function drawEmoteTabs() {
     }
     button.append(document.createTextNode(pack.label));
     button.onclick = () => {
-      emotePack = pack.id;
+      emotePack = selectedPacks[emoteMode] = pack.id;
       emoteGrid.scrollTop = 0;
       drawEmoteTabs();
       drawEmotes();
@@ -243,40 +294,122 @@ function learnTwitchEmotes(text, tags) {
     );
   }
 }
+let twitchLoad = 0, twitchPickerState = 'guest';
+function refreshTwitchPicker() {
+  drawQuickBar();
+  if (emotePanel && !emotePanel.hidden) drawEmotes();
+}
+function resetTwitchEmotes(state = 'guest') {
+  twitchLoad++;
+  twitchPickerState = state;
+  twitchCollection.clear();
+  for (const [code,item] of chatEmotes)
+    if (item.provider === 'twitch') chatEmotes.delete(code);
+  refreshTwitchPicker();
+}
 async function loadTwitchEmotes() {
-  if (!token) return;
+  if (!token || !twitchUser) return;
+  resetTwitchEmotes('loading');
+  const generation = twitchLoad, user = twitchUser;
   const headers = {
     Authorization: 'Bearer ' + token,
     'Client-Id': window.CHICKTV_CONFIG.twitchClientId || saved('twitch-client', '')
   };
-  const requests = [
-    (async () => {
-      const r = await fetch('https://api.twitch.tv/helix/chat/emotes/global', { headers });
-      if (r.ok) return (await r.json()).data;
-    })(),
-    (async () => {
-      const u = await fetch('https://api.twitch.tv/helix/users?login=' + room, { headers });
-      if (!u.ok) return;
-      const id = (await u.json()).data?.[0]?.id;
-      if (!id) return;
-      const r = await fetch('https://api.twitch.tv/helix/chat/emotes?broadcaster_id=' + id, {
-        headers
-      });
-      if (r.ok) return (await r.json()).data;
-    })()
-  ];
-  const results = await Promise.allSettled(requests);
-  for (const result of results)
-    if (result.status === 'fulfilled')
-      registerEmotes(
-        (result.value || []).map((x) => ({
-          code: x.name,
-          url: 'https://static-cdn.jtvnw.net/emoticons/v2/' + x.id + '/default/dark/2.0'
-        })),
-        'twitch'
-      );
+  async function get(path, params = {}) {
+    if (generation !== twitchLoad) throw Error('Session changed');
+    const response = await fetch('https://api.twitch.tv/helix/' + path + '?' + new URLSearchParams(params),
+      {headers, signal: AbortSignal.timeout(15000)});
+    if (!response.ok) throw Error('Twitch request failed');
+    return response.json();
+  }
+  const host = (await get('users', {login:room}).catch(() => null))?.data?.[0];
+  const profiles = new Map();
+  if (host) profiles.set(host.id, host);
+  const rows = [];
+  let state = user.scopes?.includes('user:read:emotes') ? 'ready' : 'upgrade';
+  if (state === 'ready') {
+    const params = {user_id:user.user_id};
+    if (host) params.broadcaster_id = host.id;
+    const seen = new Set();
+    try {
+      while (true) {
+        const page = await get('chat/emotes/user', params);
+        rows.push(...page.data);
+        const cursor = page.pagination?.cursor;
+        if (!cursor) break;
+        if (seen.has(cursor)) throw Error('Repeated cursor');
+        seen.add(cursor);
+        params.after = cursor;
+      }
+    } catch { state = 'retry'; }
+  }
+  if (state !== 'ready' && !rows.length) {
+    const global = await get('chat/emotes/global').catch(() => null);
+    if (global) rows.push(...global.data);
+    if (host) {
+      const channel = await get('chat/emotes', {broadcaster_id:host.id}).catch(() => null);
+      if (channel) rows.push(...channel.data.map(item => ({...item, owner_id:host.id})));
+    }
+  }
+  const owners = [...new Set(rows.map(x => x.owner_id).filter(id => id && id !== '0' && !profiles.has(id)))];
+  for (let i = 0; i < owners.length; i += 100) {
+    const batch = await get('users', owners.slice(i, i + 100).map(id => ['id',id])).catch(() => null);
+    if (generation !== twitchLoad) return;
+    for (const profile of batch?.data || []) profiles.set(profile.id, profile);
+  }
+  if (generation !== twitchLoad) return;
+  for (const row of rows) {
+    if (!row.name || !row.id) continue;
+    const owner = row.owner_id || '0';
+    const profile = profiles.get(owner);
+    const item = {
+      provider:'twitch', code:row.name, owner,
+      channel:profile?.display_name || profile?.login || (owner === '0' ? '' : 'Twitch ' + owner),
+      login:profile?.login || '',
+      avatar:profile?.profile_image_url,
+      url:'https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(row.id) + '/default/dark/2.0'
+    };
+    twitchCollection.set(item.code, item);
+    chatEmotes.set(item.code, item);
+  }
+  twitchPickerState = state;
   refreshEmoteMessages();
-  if (emotePanel && !emotePanel.hidden) drawEmotes();
+  refreshTwitchPicker();
+}
+function twitchEntries(query) {
+  const term = query.trim().toLowerCase();
+  return [...twitchCollection.values()].filter(item =>
+    [item.code, item.channel, item.login].some(value => value.toLowerCase().includes(term))
+  ).sort((a,b) => Number(a.owner === '0') - Number(b.owner === '0') ||
+    a.channel.localeCompare(b.channel) || a.owner.localeCompare(b.owner));
+}
+function drawTwitchNotice() {
+  const notices = {
+    guest: ['Connect to Twitch to load emotes.', login],
+    upgrade: ['Reconnect Twitch for personal emotes', login],
+    retry: ['Retry loading Twitch emotes', loadTwitchEmotes],
+  };
+  if (twitchPickerState === 'loading') emoteGrid.append(el('p', '', 'Loading emotes…'));
+  const notice = notices[twitchPickerState];
+  if (!notice) return;
+  const button = el('button', 'emote-notice', notice[0]);
+  button.type = 'button';
+  button.onclick = notice[1];
+  emoteGrid.append(button);
+}
+function twitchGroupHeading(item) {
+  const heading = el('div', 'emote-owner');
+  if (item.avatar?.startsWith('https://')) {
+    const avatar = el('img');
+    avatar.alt = '';
+    avatar.loading = 'lazy';
+    avatar.referrerPolicy = 'no-referrer';
+    avatar.onerror = () => avatar.remove();
+    avatar.src = item.avatar;
+    heading.append(avatar);
+  }
+  heading.append(el('strong', '', item.channel || 'Global emotes'));
+  return heading;
 }
 function insertChatEmote(code) {
   const input = $('#message'),
@@ -287,11 +420,7 @@ function insertChatEmote(code) {
   input.setRangeText(insert, start, end, 'end');
   input.focus();
 }
-function drawEmotes() {
-  emoteGrid.replaceChildren();
-  const query = emoteSearch.value.toLowerCase();
-  const entries = filteredEmotes(emoteMode, emotePack, query);
-  for (const item of entries) {
+function emoteButton(item) {
     const b = el('button', 'emote-choice');
     b.type = 'button';
     b.title = item.code;
@@ -300,17 +429,79 @@ function drawEmotes() {
     img.src = item.url;
     img.alt = item.code;
     img.loading = 'lazy';
+    img.draggable = false;
     img.referrerPolicy = 'no-referrer';
     b.append(img);
     b.onclick = () => insertChatEmote(item.code);
-    emoteGrid.append(b);
+    return b;
+}
+function drawEmotes() {
+  emoteGrid.replaceChildren();
+  const query = emoteSearch.value.trim();
+  const favouriteView = emotePack === favouritePack;
+  quickToggle.hidden = !favouriteView;
+  const grouped = !favouriteView && emoteMode === 'twitch';
+  if (grouped) drawTwitchNotice();
+  const entries = favouriteView ? favouriteItems(query) : grouped ? twitchEntries(query) : filteredEmotes(emoteMode, emotePack, query);
+  let lastOwner;
+  const selected = new Set(favourites);
+  for (const item of entries) {
+    if (grouped && lastOwner !== item.owner) {
+      emoteGrid.append(twitchGroupHeading(item));
+      lastOwner = item.owner;
+    }
+    const tile = el('div', 'emote-tile');
+    const key = favouriteKey(item);
+    const star = el('button', 'emote-star');
+    star.type = 'button';
+    function updateStar() {
+      const active = selected.has(key);
+      star.textContent = active ? '★' : '☆';
+      star.title = active ? pickerLabel('Remove from favourites', '取消最愛') : pickerLabel('Add to favourites', '加入最愛');
+      star.setAttribute('aria-label', star.title + ' ' + item.code);
+      star.setAttribute('aria-pressed', String(active));
+    }
+    updateStar();
+    star.onclick = () => {
+      const remove = favourites.includes(key);
+      if (!saveFavourites(remove ? favourites.filter(k => k !== key) : [...favourites, key])) return;
+      toast(remove ? pickerLabel('Removed from favourites', '已取消最愛') : pickerLabel('Added to favourites', '已加入最愛'));
+      if (favouriteView) return drawEmotes();
+      if (remove) selected.delete(key); else selected.add(key);
+      updateStar();
+    };
+    tile.oncontextmenu = event => { event.preventDefault(); star.click(); };
+    if (favouriteView) {
+      tile.draggable = true;
+      tile.ondragstart = event => {
+        draggedFavourite = key;
+        event.dataTransfer.setData('text/plain', item.code);
+        event.dataTransfer.effectAllowed = 'move';
+      };
+      tile.ondragover = event => {
+        if (!draggedFavourite) return;
+        event.preventDefault();
+        tile.classList.add('drop-target');
+      };
+      tile.ondragleave = () => tile.classList.remove('drop-target');
+      tile.ondragend = () => { draggedFavourite = null; };
+      tile.ondrop = event => {
+        event.preventDefault();
+        tile.classList.remove('drop-target');
+        moveFavourite(draggedFavourite, key);
+        draggedFavourite = null;
+      };
+    }
+    tile.append(emoteButton(item), star);
+    emoteGrid.append(tile);
   }
-  if (!entries.length)
+  if (!entries.length && (!grouped || twitchPickerState === 'ready'))
     emoteGrid.append(
       el(
         'p',
         '',
-        emoteMode === 'twitch' ? 'Connect to Twitch to load emotes.' : 'No matching emotes.'
+        favouriteView && !favourites.length ? 'Click ☆ or right-click an emote to save it here.'
+          : 'No matching emotes.'
       )
     );
 }
@@ -323,13 +514,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   emoteSearch.placeholder = 'Search emotes…';
   emoteSearch.setAttribute('aria-label', 'Search emotes');
   emoteSearch.oninput = drawEmotes;
-  const close = el('button', '', 'Close');
+  const header = el('div', 'emote-header');
+  const heading = el('strong');
+  const close = el('button', 'emote-close', '×');
+  close.setAttribute('aria-label', pickerLabel('Close', '關閉'));
+  close.title = close.getAttribute('aria-label');
   close.type = 'button';
-  close.onclick = () => (emotePanel.hidden = true);
+  close.onclick = () => { emotePanel.hidden = true; drawQuickBar(); };
+  quickBar = el('div', 'emote-quick');
+  quickToggle = el('button', 'emote-quick-toggle', 'Quick bar');
+  quickToggle.type = 'button';
+  quickToggle.hidden = true;
+  quickToggle.setAttribute('aria-pressed', String(saved('chick-emote-quick', false) === true));
+  quickToggle.onclick = () => {
+    const enabled = quickToggle.getAttribute('aria-pressed') !== 'true';
+    try { localStorage.setItem('chick-emote-quick', JSON.stringify(enabled)); }
+    catch { toast(pickerLabel('Could not save settings.', '無法儲存設定。')); return; }
+    quickToggle.setAttribute('aria-pressed', String(enabled));
+    drawQuickBar();
+  };
   emoteGrid = el('div', 'emote-grid');
   emoteTabs = el('div', 'emote-tabs');
-  emoteTabs.setAttribute('aria-label', 'SKLive sticker packs');
-  emotePanel.append(emoteTabs, emoteSearch, close, emoteGrid);
+  emoteTabs.setAttribute('aria-label', 'Emote packs');
+  header.append(heading, quickToggle, close);
+  emotePanel.append(header, emoteTabs, emoteSearch, emoteGrid);
   for (const [provider, label] of [
     ['twitch', '☻ Twitch emotes'],
     ['sk', '🎮 SKLive emotes']
@@ -338,6 +546,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     b.type = 'button';
     b.onclick = () => {
       emoteMode = provider;
+      heading.textContent = label;
+      emotePack = selectedPacks[provider];
+      emoteTabs.scrollLeft = emoteGrid.scrollTop = 0;
       emoteSearch.value = '';
       emotePanel.hidden = false;
       drawEmoteTabs();
@@ -345,7 +556,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
     tools.append(b);
   }
-  $('#send-form').before(tools, emotePanel);
+  $('#send-form').before(tools, emotePanel, quickBar);
+  drawQuickBar();
   try {
     const r = await fetch(new URL('sk-emotes.json', document.baseURI));
     if (r.ok) {

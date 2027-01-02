@@ -4,6 +4,68 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../chat-emotes.js', import.meta.url), 'utf8');
+test('Twitch picker follows cursors, resolves owners, isolates chat and supports legacy sessions', async () => {
+  const calls = [];
+  const ctx = vm.createContext({
+    URLSearchParams, AbortSignal, token:'mock', room:'room',
+    twitchUser:{user_id:'12',scopes:['user:read:emotes']},
+    window:{CHICKTV_CONFIG:{twitchClientId:'mock'}},
+    document:{addEventListener(){},querySelectorAll:()=>[]},
+    fetch:async input=>{
+      const url = new URL(input);
+      calls.push(url);
+      let body;
+      if (url.searchParams.has('login')) body = {data:[{id:'42',login:'room'}]};
+      else if (url.pathname.endsWith('/users')) body = {data:[{id:'7',login:'bird',display_name:'小鳥',profile_image_url:'https://example.com/icon'}]};
+      else if (url.pathname.endsWith('/user')) body = url.searchParams.has('after')
+        ? {data:[{id:'2',name:'Wave',owner_id:'7'}]}
+        : {data:[{id:'1',name:'Smile',owner_id:''}],pagination:{cursor:'next+'}};
+      else body = {data:[]};
+      return {ok:true,json:async()=>body};
+    },
+  });
+  vm.runInContext(source,ctx);
+  await ctx.loadTwitchEmotes();
+  assert.equal(calls[1].searchParams.get('user_id'),'12');
+  assert.equal(calls[1].searchParams.get('broadcaster_id'),'42');
+  assert.equal(calls[2].searchParams.get('after'),'next+');
+  assert.equal(calls[3].searchParams.get('id'),'7');
+  ctx.learnTwitchEmotes('Other','3:0-4');
+  assert.deepEqual(Array.from(ctx.twitchEntries(''), x=>x.code),['Wave','Smile']);
+  for (const query of ['BIRD','小鳥','wav'])
+    assert.equal(ctx.twitchEntries(query)[0].avatar,'https://example.com/icon');
+  ctx.twitchUser.scopes = ['chat:read','chat:edit'];
+  await ctx.loadTwitchEmotes();
+  assert.equal(vm.runInContext('twitchPickerState',ctx),'upgrade');
+  assert.equal(ctx.twitchEntries('').length,0);
+  assert.equal(calls.filter(url=>url.pathname.endsWith('/user')).length,2);
+});
+test('favourites persist across reloads, search both providers and use refreshed images', () => {
+  const storage = new Map();
+  const chatEmotes = new Map([
+    ['Bear', {code:'Bear', provider:'sk', url:'old'}],
+    ['Wave', {code:'Wave', provider:'twitch'}],
+  ]);
+  const load = () => {
+    const ctx = vm.createContext({chatEmotes, twitchCollection:new Map([['Wave',chatEmotes.get('Wave')]]), localStorage:{
+      getItem:key=>storage.get(key), setItem:(key,value)=>storage.set(key,value),
+    }});
+    vm.runInContext(source.slice(source.indexOf('const favouritePack'), source.indexOf('function drawEmoteTabs')),ctx);
+    ctx.drawEmotes = () => {};
+    return ctx;
+  };
+  const page = load();
+  page.saveFavourites(['sk:Bear','twitch:Wave']);
+  page.moveFavourite('twitch:Wave','sk:Bear');
+  const restored = load();
+  assert.deepEqual(Array.from(restored.favouriteItems(), x=>x.code), ['Wave','Bear']);
+  chatEmotes.get('Bear').url = 'new';
+  assert.equal(restored.favouriteItems(' BEA ')[0].url, 'new');
+  chatEmotes.delete('Bear');
+  assert.equal(restored.favouriteItems().length, 1);
+  restored.saveFavourites([]);
+  assert.equal(load().favouriteItems().length, 0);
+});
 const synchronization = source.slice(
   source.indexOf('function validSkLivePackId('),
   source.indexOf('function emoteParts(')

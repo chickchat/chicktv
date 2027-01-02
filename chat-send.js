@@ -193,7 +193,10 @@ function sendChat(event) {
     login: twitchUser.login,
   };
   pending.reply = replyTarget;
-  if (typeof emotePanel !== "undefined" && emotePanel) emotePanel.hidden = true;
+  if (typeof emotePanel !== "undefined" && emotePanel) {
+    emotePanel.hidden = true;
+    drawQuickBar();
+  }
   cancelReply();
   outgoing = pending;
   pending.timer = setTimeout(() => {

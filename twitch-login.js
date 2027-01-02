@@ -27,7 +27,7 @@ function login() {
     client_id: client,
     redirect_uri: redirect,
     response_type: 'token',
-    scope: 'chat:read chat:edit',
+    scope: 'chat:read chat:edit user:read:emotes',
     state
   });
   pendingAuth = { state, client };
@@ -99,6 +99,7 @@ async function acceptTwitchToken(accessToken, client, restoring = false) {
     forgetTwitchSession();
     token = null;
     twitchUser = null;
+    resetTwitchEmotes();
     updateComposerBadge('');
     $('#auth-note').textContent = 'Reading as a guest';
     $('#login').textContent = 'Connect to Twitch ↗';

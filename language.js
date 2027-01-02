@@ -31,6 +31,15 @@
     Video: '影片',
     Close: '關閉',
     'Search emotes…': '搜尋表情…',
+    'Reconnect Twitch for personal emotes': '重新連接 Twitch 以載入個人表情',
+    'Retry loading Twitch emotes': '重試載入 Twitch 表情',
+    'Loading emotes…': '正在載入表情…',
+    'Global emotes': '全域表情',
+    '★ Favourites': '★ 最愛',
+    'Quick bar': '快捷列',
+    'Click ☆ or right-click an emote to save it here.': '點選 ☆ 或在表情上按右鍵即可加入最愛。',
+    'No matching emotes.': '找不到符合的表情。',
+    'Connect to Twitch to load emotes.': '請連接 Twitch 以載入表情。',
     '🔊 Enable sound': '🔊 開啟聲音',
     '🔇 Mute sound': '🔇 靜音',
     'YOUR CHANNELS': '預製區',
@@ -128,6 +137,11 @@
   function apply() {
     observer.disconnect();
     document.documentElement.lang = language;
+    const pickerClose = document.querySelector('.emote-close');
+    if (pickerClose) {
+      pickerClose.title = language === 'en' ? 'Close' : '關閉';
+      pickerClose.setAttribute('aria-label', pickerClose.title);
+    }
     const identity = document.querySelector('#chat-identity');
     if (identity) {
       identity.title = language === 'en' ? 'Chat identity' : '聊天身分';

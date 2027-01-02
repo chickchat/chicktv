@@ -464,7 +464,18 @@ aside {
   position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  border-radius: 7px;
+  background: #303c31;
+}
+#send-form:focus-within {
+  background: #374638;
+}
+#send-form > .primary {
+  flex: 0 0 32px;
+  height: 32px;
+  margin: 5px 5px 5px 0;
+  padding: 0;
+  border-radius: 6px;
 }
 input {
   width: 100%;
@@ -486,11 +497,11 @@ input:focus {
   min-height: 42px;
   max-height: 8em;
   resize: none;
-  padding: 10px 10px 10px 38px;
+  padding: 10px 5px 10px 38px;
   color: white;
   border-radius: 7px;
   font-size: 12px;
-  background: #303c31;
+  background: transparent;
   border: 0;
 }
 #message::placeholder {
@@ -499,7 +510,6 @@ input:focus {
 }
 #message:focus {
   outline: none;
-  background: #374638;
 }
 #login {
   width: 100%;
