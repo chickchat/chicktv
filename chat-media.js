@@ -49,6 +49,17 @@ function isDirectImageUrl(url) {
   );
 }
 function chatMedia(text) {
+  const upload = text.match(/\[s\]sk:([A-Za-z0-9_-]{1,64})\[e\]/i);
+  if (upload) {
+    const id = upload[1];
+    return {
+      kind: "image",
+      url: "https://i.skknower.com/" + id,
+      previewUrl: "https://i.skknower.com/p/" + id,
+      start: upload.index,
+      end: upload.index + upload[0].length,
+    };
+  }
   let match = text.match(
     /\[(s|img|video|v|y)\]\s*(https:\/\/[^\s<>\[\]]+)(?:\s*\[(?:t|e)\]|\s*\[\/(?:s|img|video|v|y)\])?/i,
   );
@@ -148,7 +159,7 @@ function renderChatContent(text) {
     player.alt = "Image shared in chat";
     player.loading = "lazy";
     player.referrerPolicy = "no-referrer";
-    player.src = media.url;
+    player.src = media.previewUrl || media.url;
   } else if (media.embed) {
     player = el("iframe");
     player.title = "YouTube video shared in chat";
